@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sistem Antrian — Posyandu ILP Shiva</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #f0ece4;
+      --surface: #ffffff;
+      --border: #d8d2c8;
+      --text: #1a1714;
+      --muted: #7a7470;
+      --a-primary: #e84c4c;
+      --a-light: #fde8e8;
+      --a-dark: #b83030;
+      --b-primary: #3b82c4;
+      --b-light: #deeaf8;
+      --b-dark: #2a5e96;
+      --accent-green: #2aab6a;
+      --accent-yellow: #f0a500;
+      --shadow: 0 4px 24px rgba(0,0,0,0.08);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Sora', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE TEXTURE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: relative; z-index: 10;
+      background: var(--text);
+      color: #fff;
+      padding: 0 40px;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 70px;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em;
+    }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: var(--a-primary);
+      border-radius: 8px;
+      display: grid; place-items: center;
+      font-size: 1.1rem;
+    }
+    .header-time {
+      font-family: 'Space Mono', monospace;
+      font-size: 1.1rem; font-weight: 700;
+      color: #fff; letter-spacing: 0.04em;
+    }
+    .header-date {
+      font-size: 0.72rem; color: #aaa; text-align: right; margin-top: 2px;
+    }
+
+    /* ── LAYOUT ── */
+    main {
+      position: relative; z-index: 1;
+      max-width: 1200px; margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    /* ── MARQUEE NOW SERVING ── */
+    .now-serving-bar {
+      background: var(--text);
+      color: #fff;
+      overflow: hidden;
+      white-space: nowrap;
+      padding: 10px 0;
+      margin-bottom: 36px;
+      border-radius: var(--radius);
+      position: relative; z-index: 1;
+    }
+    .now-serving-inner {
+      display: inline-flex; gap: 80px;
+      animation: marquee 20s linear infinite;
+    }
+    .serving-item { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; }
+    .serving-badge {
+      font-family: 'Space Mono', monospace;
+      font-weight: 700; font-size: 1rem;
+      padding: 2px 10px;
+      border-radius: 6px;
+    }
+    .badge-a { background: var(--a-primary); color: #fff; }
+    .badge-b { background: var(--b-primary); color: #fff; }
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* ── SECTION TITLE ── */
+    .section-title {
+      font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    /* ── LOKET CARDS ── */
+    .loket-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 40px;
+    }
+
+    .loket-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      transition: transform 0.2s;
+    }
+    .loket-card:hover { transform: translateY(-2px); }
+
+    .loket-header {
+      padding: 24px 28px 20px;
+      display: flex; align-items: flex-start; justify-content: space-between;
+    }
+    .loket-a .loket-header { background: var(--a-light); border-bottom: 3px solid var(--a-primary); }
+    .loket-b .loket-header { background: var(--b-light); border-bottom: 3px solid var(--b-primary); }
+
+    .loket-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; }
+    .loket-a .loket-label { color: var(--a-dark); }
+    .loket-b .loket-label { color: var(--b-dark); }
+
+    .loket-name { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.03em; }
+
+    .loket-icon {
+      width: 52px; height: 52px; border-radius: 12px;
+      display: grid; place-items: center; font-size: 1.6rem;
+    }
+    .loket-a .loket-icon { background: var(--a-primary); }
+    .loket-b .loket-icon { background: var(--b-primary); }
+
+    .loket-body { padding: 28px; }
+
+    .current-number {
+      font-family: 'Space Mono', monospace;
+      font-size: 5rem; font-weight: 700; line-height: 1;
+      letter-spacing: -0.04em;
+      margin-bottom: 4px;
+    }
+    .loket-a .current-number { color: var(--a-primary); }
+    .loket-b .current-number { color: var(--b-primary); }
+
+    .current-label { font-size: 0.75rem; color: var(--muted); font-weight: 500; margin-bottom: 24px; }
+
+    .loket-stats {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 12px; margin-bottom: 24px;
+    }
+    .stat-box {
+      background: var(--bg);
+      border-radius: 10px; padding: 14px 16px;
+      border: 1px solid var(--border);
+    }
+    .stat-value { font-family: 'Space Mono', monospace; font-size: 1.4rem; font-weight: 700; }
+    .loket-a .stat-value { color: var(--a-dark); }
+    .loket-b .stat-value { color: var(--b-dark); }
+    .stat-label { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+    .btn {
+      width: 100%; padding: 14px;
+      border: none; border-radius: 10px;
+      font-family: 'Sora', sans-serif;
+      font-size: 0.9rem; font-weight: 700;
+      cursor: pointer; transition: all 0.18s;
+      letter-spacing: 0.01em;
+    }
+    .btn-a { background: var(--a-primary); color: #fff; }
+    .btn-a:hover { background: var(--a-dark); transform: translateY(-1px); }
+    .btn-b { background: var(--b-primary); color: #fff; }
+    .btn-b:hover { background: var(--b-dark); transform: translateY(-1px); }
+    .btn:active { transform: translateY(1px); }
+
+    /* ── DISPLAY BOARD ── */
+    .board-section { margin-bottom: 40px; }
+
+    .display-board {
+      background: #111;
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.2);
+    }
+
+    .board-slot {
+      background: #1a1a1a;
+      border-radius: 12px; padding: 20px 24px;
+      border: 1px solid #2a2a2a;
+      display: flex; align-items: center; gap: 20px;
+    }
+
+    .board-letter {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em;
+      padding: 6px 12px; border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .board-a .board-letter { background: var(--a-primary); color: #fff; }
+    .board-b .board-letter { background: var(--b-primary); color: #fff; }
+
+    .board-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 3.5rem; font-weight: 700; line-height: 1; color: #fff;
+      letter-spacing: -0.04em;
+    }
+    .board-a .board-num { text-shadow: 0 0 20px rgba(232,76,76,0.6); }
+    .board-b .board-num { text-shadow: 0 0 20px rgba(59,130,196,0.6); }
+
+    .board-info { color: #555; font-size: 0.72rem; margin-top: 4px; }
+
+    /* ── QUEUE LOG / HISTORY ── */
+    .log-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+    }
+
+    .log-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .log-head {
+      padding: 16px 20px;
+      font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .log-a .log-head { background: var(--a-light); color: var(--a-dark); border-bottom: 2px solid var(--a-primary); }
+    .log-b .log-head { background: var(--b-light); color: var(--b-dark); border-bottom: 2px solid var(--b-primary); }
+
+    .log-count {
+      font-family: 'Space Mono', monospace;
+      font-size: 1rem; font-weight: 700;
+    }
+
+    .log-list { padding: 12px 20px; max-height: 220px; overflow-y: auto; }
+    .log-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.82rem;
+      animation: fadeSlide 0.3s ease;
+    }
+    .log-item:last-child { border-bottom: none; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateX(-8px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .log-num {
+      font-family: 'Space Mono', monospace;
+      font-weight: 700; font-size: 0.9rem;
+    }
+    .log-a .log-num { color: var(--a-primary); }
+    .log-b .log-num { color: var(--b-primary); }
+
+    .log-time { color: var(--muted); font-size: 0.72rem; }
+
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      display: inline-block; margin-right: 6px;
+    }
+    .dot-done { background: var(--accent-green); }
+    .dot-wait { background: var(--accent-yellow); }
+    .dot-call { background: var(--a-primary); animation: blink 1s infinite; }
+    @keyframes blink {
+      0%,100% { opacity: 1; } 50% { opacity: 0.2; }
+    }
+
+    .log-status { font-size: 0.68rem; font-weight: 600; }
+
+    /* ── BOTTOM ACTION (RESET) ── */
+    .bottom-bar {
+      display: flex; justify-content: flex-end; gap: 12px;
+      margin-top: 32px;
+    }
+    .btn-reset {
+      padding: 12px 24px; border: 1.5px solid var(--border);
+      background: var(--surface); border-radius: 10px;
+      font-family: 'Sora', sans-serif; font-size: 0.85rem; font-weight: 600;
+      color: var(--muted); cursor: pointer; transition: all 0.18s;
+    }
+    .btn-reset:hover { border-color: var(--text); color: var(--text); }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: var(--text); color: #fff;
+      padding: 14px 28px; border-radius: 12px;
+      font-size: 0.88rem; font-weight: 600;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      z-index: 9999; transition: transform 0.35s cubic-bezier(.22,1,.36,1), opacity 0.35s;
+      opacity: 0; pointer-events: none;
+      display: flex; align-items: center; gap: 10px;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* ── PULSE ANIMATION ON CALL ── */
+    @keyframes pulse-a {
+      0%,100% { box-shadow: 0 0 0 0 rgba(232,76,76,0.4); }
+      50% { box-shadow: 0 0 0 12px rgba(232,76,76,0); }
+    }
+    @keyframes pulse-b {
+      0%,100% { box-shadow: 0 0 0 0 rgba(59,130,196,0.4); }
+      50% { box-shadow: 0 0 0 12px rgba(59,130,196,0); }
+    }
+    .calling-a { animation: pulse-a 1.2s infinite; }
+    .calling-b { animation: pulse-b 1.2s infinite; }
+
+    @media (max-width: 700px) {
+      .loket-grid, .log-grid { grid-template-columns: 1fr; }
+      .display-board { grid-template-columns: 1fr; }
+      .current-number { font-size: 3.5rem; }
+      header { padding: 0 20px; }
+      main { padding: 24px 16px 60px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🏥</div>
+    Posyandu ILP Shiva — Sistem Antrian
+  </div>
+  <div>
+    <div class="header-time" id="clock">00:00:00</div>
+    <div class="header-date" id="dateStr"></div>
+  </div>
+</header>
+
+<!-- Marquee bar -->
+<div class="now-serving-bar">
+  <div class="now-serving-inner" id="marqueeInner">
+    <span class="serving-item">📢 Sedang dipanggil —</span>
+    <span class="serving-item">LOKET A <span class="serving-badge badge-a" id="marquee-a">A0</span></span>
+    <span class="serving-item">LOKET B <span class="serving-badge badge-b" id="marquee-b">B0</span></span>
+    <span class="serving-item">· Harap siapkan kartu identitas ·</span>
+    <!-- duplicate for seamless loop -->
+    <span class="serving-item">📢 Sedang dipanggil —</span>
+    <span class="serving-item">LOKET A <span class="serving-badge badge-a" id="marquee-a2">A0</span></span>
+    <span class="serving-item">LOKET B <span class="serving-badge badge-b" id="marquee-b2">B0</span></span>
+    <span class="serving-item">· Harap siapkan kartu identitas ·</span>
+  </div>
+</div>
+
+<main>
+
+  <!-- Loket cards -->
+  <div class="section-title">Panel Loket</div>
+  <div class="loket-grid">
+
+    <!-- LOKET A -->
+    <div class="loket-card loket-a" id="card-a">
+      <div class="loket-header">
+        <div>
+          <div class="loket-label">Loket A</div>
+          <div class="loket-name">Balita (0–5 Tahun)</div>
+        </div>
+        <div class="loket-icon">👶</div>
+      </div>
+      <div class="loket-body">
+        <div class="current-number" id="current-a">A0</div>
+        <div class="current-label">Nomor sedang dilayani</div>
+        <div class="loket-stats">
+          <div class="stat-box">
+            <div class="stat-value" id="total-a">0</div>
+            <div class="stat-label">Total antrian hari ini</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="waiting-a">0</div>
+            <div class="stat-label">Menunggu</div>
+          </div>
+        </div>
+        <button class="btn btn-a" onclick="callNext('A')">📣 Panggil Berikutnya (A)</button>
+        <button class="btn btn-repeat" id="repeat-a" onclick="repeatCall('A')" disabled>🔁 Panggil Ulang</button>
+      </div>
+    </div>
+
+    <!-- LOKET B -->
+    <div class="loket-card loket-b" id="card-b">
+      <div class="loket-header">
+        <div>
+          <div class="loket-label">Loket B</div>
+          <div class="loket-name">Lansia (≥60 Tahun)</div>
+        </div>
+        <div class="loket-icon">🧓</div>
+      </div>
+      <div class="loket-body">
+        <div class="current-number" id="current-b">B0</div>
+        <div class="current-label">Nomor sedang dilayani</div>
+        <div class="loket-stats">
+          <div class="stat-box">
+            <div class="stat-value" id="total-b">0</div>
+            <div class="stat-label">Total antrian hari ini</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="waiting-b">0</div>
+            <div class="stat-label">Menunggu</div>
+          </div>
+        </div>
+        <button class="btn btn-b" onclick="callNext('B')">📣 Panggil Berikutnya (B)</button>
+        <button class="btn btn-repeat" id="repeat-b" onclick="repeatCall('B')" disabled>🔁 Panggil Ulang</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Display board -->
+  <div class="board-section">
+    <div class="section-title">Papan Tampilan Antrian</div>
+    <div class="display-board">
+      <div class="board-slot board-a" id="board-slot-a">
+        <div>
+          <div class="board-letter">LOKET A · BALITA</div>
+          <div class="board-num" id="board-num-a">—</div>
+          <div class="board-info">Menunggu pemanggilan pertama…</div>
+        </div>
+      </div>
+      <div class="board-slot board-b" id="board-slot-b">
+        <div>
+          <div class="board-letter">LOKET B · LANSIA</div>
+          <div class="board-num" id="board-num-b">—</div>
+          <div class="board-info">Menunggu pemanggilan pertama…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="section-title">Riwayat Antrian Hari Ini</div>
+  <div class="log-grid">
+    <div class="log-card log-a">
+      <div class="log-head">
+        <span>Loket A — Balita</span>
+        <span class="log-count" id="log-count-a">0 antrian</span>
+      </div>
+      <div class="log-list" id="log-a"></div>
+    </div>
+    <div class="log-card log-b">
+      <div class="log-head">
+        <span>Loket B — Lansia</span>
+        <span class="log-count" id="log-count-b">0 antrian</span>
+      </div>
+      <div class="log-list" id="log-b"></div>
+    </div>
+  </div>
+
+  <!-- Voice Settings Panel -->
+  <div class="voice-panel" id="voicePanel">
+    <div class="voice-panel-title">⚙️ Pengaturan Suara</div>
+    <div class="voice-row">
+      <label class="voice-label">Suara</label>
+      <select id="voiceSelect" class="voice-select"></select>
+    </div>
+    <div class="voice-row">
+      <label class="voice-label">Kecepatan</label>
+      <div class="slider-wrap">
+        <input type="range" id="rateSlider" min="0.5" max="1.5" step="0.1" value="1.1" class="voice-slider"/>
+        <span id="rateVal" class="slider-val">1.10×</span>
+      </div>
+    </div>
+    <div class="voice-row">
+      <label class="voice-label">Volume</label>
+      <div class="slider-wrap">
+        <input type="range" id="volSlider" min="0" max="1" step="0.1" value="1" class="voice-slider"/>
+        <span id="volVal" class="slider-val">100%</span>
+      </div>
+    </div>
+    <div class="voice-row">
+      <label class="voice-label">Nada Bip</label>
+      <label class="toggle-wrap">
+        <input type="checkbox" id="bipToggle" checked/>
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        <span class="toggle-lbl">Aktif</span>
+      </label>
+    </div>
+    <button class="btn-test" onclick="testVoice()">▶ Tes Suara</button>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="btn-reset" onclick="toggleVoicePanel()" id="btnVoice">🔊 Pengaturan Suara</button>
+    <button class="btn-reset" onclick="resetAll()">🔄 Reset Semua Antrian</button>
+  </div>
+
+</main>
+
+<div id="toast">
+  <span id="toast-icon">📣</span>
+  <span id="toast-msg">Memanggil antrian…</span>
+</div>
+
+<style>
+  /* ── VOICE PANEL ── */
+  .voice-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    margin-top: 28px;
+    box-shadow: var(--shadow);
+    display: none;
+  }
+  .voice-panel.open { display: block; animation: fadeSlide 0.25s ease; }
+  .voice-panel-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 20px; }
+  .voice-row {
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 16px; flex-wrap: wrap;
+  }
+  .voice-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); width: 80px; flex-shrink: 0; }
+  .voice-select {
+    flex: 1; padding: 8px 12px; border-radius: 8px;
+    border: 1.5px solid var(--border); font-family: 'Sora', sans-serif;
+    font-size: 0.82rem; background: var(--bg); color: var(--text);
+    cursor: pointer;
+  }
+  .slider-wrap { display: flex; align-items: center; gap: 12px; flex: 1; }
+  .voice-slider { flex: 1; accent-color: var(--a-primary); cursor: pointer; }
+  .slider-val { font-family: 'Space Mono', monospace; font-size: 0.78rem; color: var(--muted); width: 44px; }
+
+  /* Toggle */
+  .toggle-wrap { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .toggle-wrap input { display: none; }
+  .toggle-track {
+    width: 40px; height: 22px; background: #ccc; border-radius: 11px;
+    position: relative; transition: background 0.2s;
+  }
+  .toggle-wrap input:checked ~ .toggle-track { background: var(--accent-green); }
+  .toggle-thumb {
+    position: absolute; top: 3px; left: 3px;
+    width: 16px; height: 16px; background: #fff; border-radius: 50%;
+    transition: left 0.2s; box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  }
+  .toggle-wrap input:checked ~ .toggle-track .toggle-thumb { left: 21px; }
+  .toggle-lbl { font-size: 0.8rem; color: var(--muted); }
+
+  .btn-test {
+    margin-top: 8px; padding: 9px 20px;
+    background: var(--text); color: #fff;
+    border: none; border-radius: 8px; font-family: 'Sora', sans-serif;
+    font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: opacity 0.18s;
+  }
+  .btn-test:hover { opacity: 0.8; }
+
+    .btn-repeat {
+      width: 100%; margin-top: 10px; padding: 11px;
+      border: 2px dashed var(--border); border-radius: 10px;
+      background: transparent; color: var(--muted);
+      font-family: 'Sora', sans-serif; font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; transition: all 0.18s;
+    }
+    .btn-repeat:not(:disabled):hover {
+      border-color: var(--text); color: var(--text); background: var(--bg);
+    }
+    .btn-repeat:disabled { opacity: 0.35; cursor: not-allowed; }
+  #speechStatus {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.72rem; color: var(--muted); margin-top: 12px;
+  }
+  .status-led {
+    width: 8px; height: 8px; border-radius: 50%; background: #ccc;
+  }
+  .led-ok { background: var(--accent-green); }
+  .led-warn { background: var(--accent-yellow); }
+  .led-err { background: var(--a-primary); }
+</style>
+
+<script>
+  // ── STATE ──
+  const state = {
+    A: { counter: 0, current: 0, history: [] },
+    B: { counter: 0, current: 0, history: [] },
+  };
+
+  // ── AUDIO CONTEXT (bip) ──
+  let audioCtx = null;
+  function getAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  function playBip(loket) {
+    if (!document.getElementById('bipToggle').checked) return;
+    try {
+      const ctx = getAudioCtx();
+      // Two-tone chime: high then low
+      const tones = loket === 'A'
+        ? [{ freq: 880, t: 0 }, { freq: 660, t: 0.18 }]
+        : [{ freq: 660, t: 0 }, { freq: 440, t: 0.18 }];
+
+      tones.forEach(({ freq, t }) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + t);
+        gain.gain.setValueAtTime(0, ctx.currentTime + t);
+        gain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.35);
+        osc.start(ctx.currentTime + t);
+        osc.stop(ctx.currentTime + t + 0.4);
+      });
+    } catch(e) {}
+  }
+
+  // ── SPEECH ──
+  let voices = [];
+  let selectedVoice = null;
+
+  function loadVoices() {
+    voices = window.speechSynthesis.getVoices();
+    const sel = document.getElementById('voiceSelect');
+    sel.innerHTML = '';
+
+    // Priority: Indonesian voices first, then all others
+    const id = voices.filter(v => v.lang.startsWith('id'));
+    const others = voices.filter(v => !v.lang.startsWith('id'));
+    const sorted = [...id, ...others];
+
+    if (sorted.length === 0) {
+      sel.innerHTML = '<option>Tidak ada suara tersedia</option>';
+      return;
+    }
+
+    sorted.forEach((v, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.dataset.idx = voices.indexOf(v);
+      opt.textContent = `${v.name} (${v.lang})${v.localService ? ' ★' : ''}`;
+      if (v.lang.startsWith('id') && !selectedVoice) {
+        opt.selected = true;
+        selectedVoice = v;
+      }
+      sel.appendChild(opt);
+    });
+
+    if (!selectedVoice && sorted.length > 0) {
+      selectedVoice = sorted[0];
+      sel.options[0].selected = true;
+    }
+
+    updateStatus();
+  }
+
+  function updateStatus() {
+    const el = document.getElementById('speechStatus');
+    if (!el) return;
+    const hasID = voices.some(v => v.lang.startsWith('id'));
+    el.querySelector('.status-led').className = `status-led ${hasID ? 'led-ok' : 'led-warn'}`;
+    el.querySelector('span:last-child').textContent = hasID
+      ? `Suara Indonesia tersedia (${voices.filter(v=>v.lang.startsWith('id')).length} suara)`
+      : 'Suara Indonesia tidak ada, menggunakan suara default';
+  }
+
+  document.getElementById('voiceSelect').addEventListener('change', function() {
+    const idx = this.options[this.selectedIndex]?.dataset.idx;
+    selectedVoice = voices[idx] || null;
+  });
+
+  document.getElementById('rateSlider').addEventListener('input', function() {
+    document.getElementById('rateVal').textContent = parseFloat(this.value).toFixed(2) + '×';
+  });
+  document.getElementById('volSlider').addEventListener('input', function() {
+    document.getElementById('volVal').textContent = Math.round(this.value * 100) + '%';
+  });
+
+  if (window.speechSynthesis) {
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+    loadVoices();
+    setTimeout(loadVoices, 500); // some browsers need a delay
+  }
+
+  const angkaWord = ['nol','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan',
+    'sepuluh','sebelas','dua belas','tiga belas','empat belas','lima belas','enam belas',
+    'tujuh belas','delapan belas','sembilan belas','dua puluh','dua puluh satu','dua puluh dua',
+    'dua puluh tiga','dua puluh empat','dua puluh lima','dua puluh enam','dua puluh tujuh',
+    'dua puluh delapan','dua puluh sembilan','tiga puluh'];
+
+  function numSpeak(n) {
+    if (n <= 30) return angkaWord[n];
+    const puluhan = Math.floor(n / 10);
+    const satuan = n % 10;
+    const p = puluhan === 1 ? 'sepuluh' : angkaWord[puluhan] + ' puluh';
+    return satuan === 0 ? p : p + ' ' + angkaWord[satuan];
+  }
+
+  function buildPhrases(numStr, loket) {
+    const letter = numStr[0];
+    const num = parseInt(numStr.slice(1));
+    const loketLabel = loket === 'A' ? 'loket Balita' : 'loket Lansia';
+    return [
+      'nomor antrian',
+      letter + ' ' + numSpeak(num),
+      'silahkan ke',
+      loketLabel
+    ];
+  }
+
+  function makeUtt(text, rate, volume) {
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.lang = selectedVoice ? selectedVoice.lang : 'id-ID';
+    if (selectedVoice) utt.voice = selectedVoice;
+    utt.rate = rate;
+    utt.volume = volume;
+    utt.pitch = 1.05;
+    return utt;
+  }
+
+  function speakSequential(phrases, rate, volume, idx) {
+    idx = idx || 0;
+    if (idx >= phrases.length) return;
+    const utt = makeUtt(phrases[idx], rate, volume);
+    utt.onend = function() { speakSequential(phrases, rate, volume, idx + 1); };
+    utt.onerror = function() { speakSequential(phrases, rate, volume, idx + 1); };
+    window.speechSynthesis.speak(utt);
+  }
+
+  function speakNumber(numStr, loket) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    var rate   = parseFloat(document.getElementById('rateSlider').value);
+    var volume = parseFloat(document.getElementById('volSlider').value);
+    var phrases = buildPhrases(numStr, loket);
+    setTimeout(function() { speakSequential(phrases, rate, volume, 0); }, 650);
+  }
+
+  function repeatCall(loket) {
+    const s = state[loket];
+    if (s.current === 0) return;
+    const numStr = `${loket}${s.current}`;
+    playBip(loket);
+    showToast(`🔁 Memanggil ulang ${numStr}`, loket);
+    speakNumber(numStr, loket);
+  }
+
+  function testVoice() {
+    playBip('A');
+    speakNumber('A1', 'A');
+  }
+
+  // ── VOICE PANEL TOGGLE ──
+  function toggleVoicePanel() {
+    const p = document.getElementById('voicePanel');
+    p.classList.toggle('open');
+    document.getElementById('btnVoice').textContent =
+      p.classList.contains('open') ? '🔇 Tutup Pengaturan' : '🔊 Pengaturan Suara';
+  }
+
+  // ── CLOCK ──
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      now.toLocaleTimeString('id-ID', { hour12: false });
+    document.getElementById('dateStr').textContent =
+      now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── CALL NEXT ──
+  function callNext(loket) {
+    // Unlock AudioContext on first user gesture
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+
+    const s = state[loket];
+    s.counter++;
+    s.current = s.counter;
+
+    const numStr = `${loket}${s.current}`;
+    const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+    s.history.forEach(h => { if (h.status === 'calling') h.status = 'done'; });
+    s.history.unshift({ num: numStr, time: timeStr, status: 'calling' });
+
+    updateUI(loket);
+    pulseCard(loket);
+    showToast(`📣 Memanggil ${numStr}`, loket);
+    playBip(loket);
+    speakNumber(numStr, loket);
+    document.getElementById(`repeat-${loket.toLowerCase()}`).disabled = false;
+  }
+
+  // ── UPDATE UI ──
+  function updateUI(loket) {
+    const s = state[loket];
+    const numStr = s.current > 0 ? `${loket}${s.current}` : `${loket}0`;
+
+    document.getElementById(`current-${loket.toLowerCase()}`).textContent = numStr;
+    document.getElementById(`total-${loket.toLowerCase()}`).textContent = s.counter;
+    document.getElementById(`waiting-${loket.toLowerCase()}`).textContent = 0;
+    document.getElementById(`board-num-${loket.toLowerCase()}`).textContent = numStr;
+
+    document.getElementById(`marquee-${loket.toLowerCase()}`).textContent = numStr;
+    document.getElementById(`marquee-${loket.toLowerCase()}2`).textContent = numStr;
+
+    const boardSlot = document.getElementById(`board-slot-${loket.toLowerCase()}`);
+    boardSlot.querySelector('.board-info').textContent =
+      `Dipanggil pukul ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
+
+    renderLog(loket);
+  }
+
+  // ── RENDER LOG ──
+  function renderLog(loket) {
+    const s = state[loket];
+    const logEl = document.getElementById(`log-${loket.toLowerCase()}`);
+    const countEl = document.getElementById(`log-count-${loket.toLowerCase()}`);
+
+    countEl.textContent = `${s.history.length} antrian`;
+    logEl.innerHTML = '';
+
+    if (s.history.length === 0) {
+      logEl.innerHTML = '<div style="padding:16px 0;color:#aaa;font-size:0.8rem;text-align:center">Belum ada antrian</div>';
+      return;
+    }
+
+    s.history.forEach(item => {
+      const dot = item.status === 'calling' ? 'dot-call' : 'dot-done';
+      const label = item.status === 'calling' ? 'Dipanggil' : 'Selesai';
+      const div = document.createElement('div');
+      div.className = 'log-item';
+      div.innerHTML = `
+        <div>
+          <span class="status-dot ${dot}"></span>
+          <span class="log-num">${item.num}</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <span class="log-status" style="color:${item.status === 'calling' ? 'var(--a-primary)' : 'var(--accent-green)'}">${label}</span>
+          <span class="log-time">${item.time}</span>
+        </div>
+      `;
+      logEl.appendChild(div);
+    });
+  }
+
+  // ── PULSE CARD ──
+  function pulseCard(loket) {
+    const card = document.getElementById(`card-${loket.toLowerCase()}`);
+    card.classList.remove('calling-a', 'calling-b');
+    void card.offsetWidth;
+    card.classList.add(`calling-${loket.toLowerCase()}`);
+    setTimeout(() => card.classList.remove(`calling-${loket.toLowerCase()}`), 2500);
+  }
+
+  // ── TOAST ──
+  let toastTimer;
+  function showToast(msg, loket) {
+    const toast = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    toast.style.background = loket === 'A' ? 'var(--a-primary)' : 'var(--b-primary)';
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+  }
+
+  // ── RESET ──
+  function resetAll() {
+    if (!confirm('Reset semua antrian hari ini? Data tidak dapat dikembalikan.')) return;
+    ['A','B'].forEach(loket => {
+      state[loket] = { counter: 0, current: 0, history: [] };
+      document.getElementById(`current-${loket.toLowerCase()}`).textContent = `${loket}0`;
+      document.getElementById(`total-${loket.toLowerCase()}`).textContent = '0';
+      document.getElementById(`waiting-${loket.toLowerCase()}`).textContent = '0';
+      document.getElementById(`board-num-${loket.toLowerCase()}`).textContent = '—';
+      document.getElementById(`board-slot-${loket.toLowerCase()}`).querySelector('.board-info').textContent = 'Menunggu pemanggilan pertama…';
+      document.getElementById(`marquee-${loket.toLowerCase()}`).textContent = `${loket}0`;
+      document.getElementById(`marquee-${loket.toLowerCase()}2`).textContent = `${loket}0`;
+      document.getElementById(`repeat-${loket.toLowerCase()}`).disabled = true;
+      renderLog(loket);
+    });
+    showToast('✅ Semua antrian direset', 'A');
+  }
+
+  // Init
+  renderLog('A');
+  renderLog('B');
+</script>
+</body>
+</html>
